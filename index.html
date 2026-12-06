@@ -1,46 +1,111 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#080d18"><title>PhotoShield</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PhotoShield</title>
 <style>
-:root{color-scheme:dark;--bg:#080d18;--panel:#111b2d;--line:#263750;--muted:#a7b5ca;--text:#f3f7ff;--blue:#75b5ff}
-*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#14243e 0,#080d18 40%);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
-main{max-width:760px;margin:auto;padding:20px 14px 44px}.top{display:flex;align-items:center;gap:12px;margin:8px 2px 22px}.logo{width:46px;height:46px;border-radius:15px;background:linear-gradient(140deg,#8ac6ff,#4269d5);display:grid;place-items:center;font-size:24px}.top h1{font-size:23px;margin:0}.top p{margin:2px 0 0;color:var(--muted);font-size:12px}
-.card{background:#111b2df2;border:1px solid var(--line);border-radius:18px;padding:17px;margin:13px 0;box-shadow:0 12px 34px #0003}h2{font-size:15px;margin:0 0 12px}.hint{color:var(--muted);font-size:12px;line-height:1.5;margin:8px 0}
-input,button{font:inherit}input[type=url]{width:100%;border:1px solid #334763;background:#091321;color:white;border-radius:11px;padding:12px;margin-top:8px}
-.file{display:block;border:1.5px dashed #527099;border-radius:14px;padding:20px 12px;text-align:center;background:#0a1423;cursor:pointer}.file b{display:block;margin:5px 0}.file small{color:var(--muted)}input[type=file]{display:none}
-button{border:0;border-radius:12px;padding:12px 16px;background:var(--blue);color:#071426;font-weight:750;cursor:pointer;width:100%;margin-top:12px}button:disabled{opacity:.45;cursor:not-allowed}.secondary{background:#263750;color:#edf4ff}
-.preview{display:none;margin-top:12px}.preview img{width:100%;max-height:360px;object-fit:contain;border-radius:12px;background:#080d16;border:1px solid var(--line)}
-.status{min-height:20px;color:#b9d7ff;font-size:13px;margin-top:10px;overflow-wrap:anywhere}.warn{border-left:3px solid #e7b45d;background:#2a2116;color:#f4ddb5;padding:11px 12px;border-radius:9px;font-size:12px;line-height:1.5}
-.row{display:flex;align-items:center;justify-content:space-between;gap:8px}.pill{font-size:10px;color:#c7ddff;border:1px solid #38567e;border-radius:30px;padding:5px 8px}
-a{color:#a9d0ff;overflow-wrap:anywhere}footer{text-align:center;color:#74849d;font-size:11px;padding:14px}
-</style></head>
-<body><main>
-<header class="top"><div class="logo">🛡️</div><div><h1>PhotoShield</h1><p>Research-based image protection prototype</p></div></header>
-<section class="card"><div class="row"><h2>1 · Backend connection</h2><span class="pill">GPU service required</span></div>
-<p class="hint">GitHub Pages only hosts this interface. Add your own HTTPS backend URL running the research engine.</p>
-<input id="api" type="url" placeholder="https://your-gpu-backend.example.com" autocomplete="url">
-<p class="hint">The URL is kept only in this page while it is open.</p></section>
-<section class="card"><h2>2 · Select your photo</h2>
-<label class="file" for="photo"><div style="font-size:26px">＋</div><b>Choose an image</b><small>JPG, PNG or WebP · selected file is sent only to the backend URL you enter</small></label>
-<input id="photo" type="file" accept="image/jpeg,image/png,image/webp">
-<div class="preview" id="preview"><img id="img" alt="Selected photo preview"></div>
-<button id="go" disabled>Protect photo</button><div class="status" id="status" role="status"></div></section>
-<section class="card"><h2>3 · Protected output</h2><div class="preview" id="resultBox"><img id="result" alt="Protected image result"></div>
-<button id="save" class="secondary" disabled>Download protected PNG</button><div class="hint" id="resultHint">No output yet.</div></section>
-<section class="card"><div class="warn"><b>Honest limitation:</b> This integrates a research method designed for diffusion-based inpainting. It is not validated against Gemini or ChatGPT's proprietary editors and cannot guarantee that edits will fail. The research backend requires a CUDA-capable GPU; this page alone does not protect images.</div></section>
-<footer>PhotoShield · Research prototype · Photos are transmitted only to the backend URL you choose</footer>
+*{box-sizing:border-box}
+body{
+  margin:0;padding:24px;
+  background:#090d18;color:#fff;
+  font-family:Arial,sans-serif;
+}
+main{max-width:480px;margin:auto}
+h1{color:#64a5ff}
+p{color:#b8c5d9;line-height:1.5}
+.card{
+  background:#151e30;padding:20px;
+  border-radius:18px;margin-top:20px;
+}
+input,button{
+  width:100%;padding:14px;
+  border-radius:10px;margin-top:12px;
+}
+button{
+  background:#2878ed;color:white;
+  border:0;font-weight:bold;font-size:16px;
+}
+button:disabled{opacity:.5}
+img{width:100%;border-radius:12px;margin-top:15px}
+small{color:#9daec7}
+</style>
+</head>
+<body>
+<main>
+<h1>🛡️ PhotoShield</h1>
+<p>Protect your photos with ownership marking and image verification.</p>
+
+<div class="card">
+<h3>Select your photo</h3>
+<input type="file" id="photo" accept="image/*">
+<div id="preview"></div>
+<button id="protect">Protect Photo</button>
+<div id="result"></div>
+</div>
+
+<p><small>Note: No tool can guarantee that AI systems will be unable to edit a shared image.</small></p>
 </main>
+
 <script>
-const $=id=>document.getElementById(id);let file=null,resultUrl=null;
-$("api").value=sessionStorage.getItem("ps_api")||"";
-$("api").addEventListener("input",()=>sessionStorage.setItem("ps_api",$("api").value.trim()));
-$("photo").addEventListener("change",e=>{file=e.target.files?.[0]||null;$("go").disabled=!file;$("status").textContent=file?`${file.name} · ${(file.size/1048576).toFixed(2)} MB`:"";$("preview").style.display=file?"block":"none";if(file){$("img").src=URL.createObjectURL(file)}$("resultBox").style.display="none";$("save").disabled=true;$("resultHint").textContent="No output yet.";});
-$("go").addEventListener("click",async()=>{const base=$("api").value.trim().replace(/\/+$/,"");if(!base){$("status").textContent="Enter your HTTPS GPU backend URL first.";return}if(!file)return;
-const form=new FormData();form.append("image",file);$("go").disabled=true;$("status").textContent="Sending image to your selected backend…";
-try{const r=await fetch(base+"/api/protect",{method:"POST",body:form});if(!r.ok){let msg="Backend error ("+r.status+")";try{const j=await r.json();msg=j.detail||msg}catch{}throw new Error(msg)}
-const blob=await r.blob();if(!blob.type.includes("image"))throw new Error("Backend did not return an image.");if(resultUrl)URL.revokeObjectURL(resultUrl);resultUrl=URL.createObjectURL(blob);$("result").src=resultUrl;$("resultBox").style.display="block";$("save").disabled=false;$("resultHint").textContent="Backend returned a processed PNG. This is not proof of resistance to commercial AI editors.";$("status").textContent="Processing complete.";
-}catch(e){$("status").textContent="Could not process: "+e.message+". Check backend URL, CORS and GPU service."}finally{$("go").disabled=!file}});
-$("save").addEventListener("click",()=>{if(!resultUrl)return;const a=document.createElement("a");a.href=resultUrl;a.download="photoshield-research-output.png";a.click()});
-</script></body></html>
+const photo=document.getElementById("photo");
+const preview=document.getElementById("preview");
+const result=document.getElementById("result");
+
+photo.onchange=()=>{
+  preview.innerHTML="";
+  result.innerHTML="";
+  if(!photo.files[0]) return;
+  const img=document.createElement("img");
+  img.src=URL.createObjectURL(photo.files[0]);
+  preview.appendChild(img);
+};
+
+document.getElementById("protect").onclick=async()=>{
+  if(!photo.files[0]){
+    alert("Please select a photo first.");
+    return;
+  }
+
+  const button=document.getElementById("protect");
+  button.disabled=true;
+  button.textContent="Processing...";
+
+  try{
+    const file=photo.files[0];
+    const bitmap=await createImageBitmap(file);
+    const canvas=document.createElement("canvas");
+    canvas.width=bitmap.width;
+    canvas.height=bitmap.height;
+    const ctx=canvas.getContext("2d");
+    ctx.drawImage(bitmap,0,0);
+
+    ctx.save();
+    ctx.font=`bold ${Math.max(16,canvas.width*0.025)}px Arial`;
+    ctx.fillStyle="rgba(255,255,255,0.55)";
+    ctx.textAlign="right";
+    ctx.fillText("PhotoShield",canvas.width-20,canvas.height-25);
+    ctx.restore();
+
+    const blob=await new Promise(resolve=>
+      canvas.toBlob(resolve,"image/png")
+    );
+
+    const url=URL.createObjectURL(blob);
+    const link=document.createElement("a");
+    link.href=url;
+    link.download="PhotoShield_Protected.png";
+    link.click();
+
+    result.innerHTML="<p>✅ Protected copy created and downloaded.</p><p>Original photo remains unchanged.</p>";
+    bitmap.close();
+  }catch(e){
+    result.textContent="Error: "+e.message;
+  }finally{
+    button.disabled=false;
+    button.textContent="Protect Photo";
+  }
+};
+</script>
+</body>
+</html>

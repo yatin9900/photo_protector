@@ -1,111 +1,211 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>PhotoShield</title>
+
 <style>
-*{box-sizing:border-box}
-body{
-  margin:0;padding:24px;
-  background:#090d18;color:#fff;
-  font-family:Arial,sans-serif;
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: 22px;
+  background: #071426;
+  color: white;
+  font-family: Arial, sans-serif;
 }
-main{max-width:480px;margin:auto}
-h1{color:#64a5ff}
-p{color:#b8c5d9;line-height:1.5}
-.card{
-  background:#151e30;padding:20px;
-  border-radius:18px;margin-top:20px;
+
+.container {
+  max-width: 520px;
+  margin: 35px auto;
+  padding: 24px;
+  background: #10233d;
+  border: 1px solid #24476d;
+  border-radius: 18px;
 }
-input,button{
-  width:100%;padding:14px;
-  border-radius:10px;margin-top:12px;
+
+h1 {
+  color: #62b5ff;
+  margin-top: 0;
 }
-button{
-  background:#2878ed;color:white;
-  border:0;font-weight:bold;font-size:16px;
+
+p { color: #c6d5e7; line-height: 1.5; }
+
+input {
+  width: 100%;
+  margin: 18px 0;
+  padding: 12px;
+  background: #071426;
+  color: white;
+  border-radius: 9px;
 }
-button:disabled{opacity:.5}
-img{width:100%;border-radius:12px;margin-top:15px}
-small{color:#9daec7}
+
+button {
+  width: 100%;
+  padding: 15px;
+  border: 0;
+  border-radius: 10px;
+  background: #1688e8;
+  color: white;
+  font-size: 16px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+button:disabled { opacity: 0.5; }
+
+img {
+  display: block;
+  max-width: 100%;
+  margin: 15px auto;
+  border-radius: 10px;
+}
+
+#result {
+  margin-top: 18px;
+  overflow-wrap: anywhere;
+}
 </style>
 </head>
-<body>
-<main>
-<h1>🛡️ PhotoShield</h1>
-<p>Protect your photos with ownership marking and image verification.</p>
 
-<div class="card">
-<h3>Select your photo</h3>
-<input type="file" id="photo" accept="image/*">
-<div id="preview"></div>
-<button id="protect">Protect Photo</button>
-<div id="result"></div>
+<body>
+<div class="container">
+  <h1>PhotoShield</h1>
+
+  <p>
+    Create a watermarked copy of your photo.
+    Your original image remains unchanged.
+  </p>
+
+  <input type="file" id="photo" accept="image/jpeg,image/png,image/webp">
+
+  <div id="preview"></div>
+
+  <button id="protect">Protect Photo</button>
+
+  <div id="result"></div>
 </div>
 
-<p><small>Note: No tool can guarantee that AI systems will be unable to edit a shared image.</small></p>
-</main>
-
 <script>
-const photo=document.getElementById("photo");
-const preview=document.getElementById("preview");
-const result=document.getElementById("result");
+const photo = document.getElementById("photo");
+const preview = document.getElementById("preview");
+const protect = document.getElementById("protect");
+const result = document.getElementById("result");
 
-photo.onchange=()=>{
-  preview.innerHTML="";
-  result.innerHTML="";
-  if(!photo.files[0]) return;
-  const img=document.createElement("img");
-  img.src=URL.createObjectURL(photo.files[0]);
-  preview.appendChild(img);
-};
+let selectedFile = null;
+let previewURL = null;
 
-document.getElementById("protect").onclick=async()=>{
-  if(!photo.files[0]){
-    alert("Please select a photo first.");
+photo.addEventListener("change", () => {
+  selectedFile = photo.files[0] || null;
+  result.textContent = "";
+  preview.innerHTML = "";
+
+  if (!selectedFile) return;
+
+  if (!["image/jpeg", "image/png", "image/webp"].includes(selectedFile.type)) {
+    result.textContent = "Please select a JPG, PNG or WebP image.";
+    selectedFile = null;
     return;
   }
 
-  const button=document.getElementById("protect");
-  button.disabled=true;
-  button.textContent="Processing...";
+  if (previewURL) URL.revokeObjectURL(previewURL);
 
-  try{
-    const file=photo.files[0];
-    const bitmap=await createImageBitmap(file);
-    const canvas=document.createElement("canvas");
-    canvas.width=bitmap.width;
-    canvas.height=bitmap.height;
-    const ctx=canvas.getContext("2d");
-    ctx.drawImage(bitmap,0,0);
+  previewURL = URL.createObjectURL(selectedFile);
 
-    ctx.save();
-    ctx.font=`bold ${Math.max(16,canvas.width*0.025)}px Arial`;
-    ctx.fillStyle="rgba(255,255,255,0.55)";
-    ctx.textAlign="right";
-    ctx.fillText("PhotoShield",canvas.width-20,canvas.height-25);
-    ctx.restore();
+  const img = new Image();
 
-    const blob=await new Promise(resolve=>
-      canvas.toBlob(resolve,"image/png")
-    );
+  img.onload = () => {
+    preview.appendChild(img);
+  };
 
-    const url=URL.createObjectURL(blob);
-    const link=document.createElement("a");
-    link.href=url;
-    link.download="PhotoShield_Protected.png";
-    link.click();
+  img.onerror = () => {
+    result.textContent = "Image could not be opened. Try another JPG or PNG.";
+  };
 
-    result.innerHTML="<p>✅ Protected copy created and downloaded.</p><p>Original photo remains unchanged.</p>";
-    bitmap.close();
-  }catch(e){
-    result.textContent="Error: "+e.message;
-  }finally{
-    button.disabled=false;
-    button.textContent="Protect Photo";
+  img.src = previewURL;
+});
+
+protect.addEventListener("click", async () => {
+  if (!selectedFile) {
+    result.textContent = "Please select a photo first.";
+    return;
   }
-};
+
+  protect.disabled = true;
+  result.textContent = "Processing your photo...";
+
+  const imageURL = URL.createObjectURL(selectedFile);
+  const img = new Image();
+
+  img.onload = () => {
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+
+      const ctx = canvas.getContext("2d");
+
+      if (!ctx || !canvas.width || !canvas.height) {
+        throw new Error("Could not create image canvas.");
+      }
+
+      ctx.drawImage(img, 0, 0);
+
+      const fontSize = Math.max(16, canvas.width * 0.025);
+
+      ctx.save();
+      ctx.font = `bold ${fontSize}px Arial`;
+      ctx.fillStyle = "rgba(255,255,255,0.65)";
+      ctx.textAlign = "right";
+      ctx.shadowColor = "rgba(0,0,0,0.6)";
+      ctx.shadowBlur = 3;
+      ctx.fillText("PhotoShield", canvas.width - 20, canvas.height - 25);
+      ctx.restore();
+
+      canvas.toBlob((blob) => {
+        URL.revokeObjectURL(imageURL);
+
+        if (!blob) {
+          result.textContent = "Could not create the protected image.";
+          protect.disabled = false;
+          return;
+        }
+
+        const downloadURL = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+
+        link.href = downloadURL;
+        link.download = "PhotoShield_Protected.png";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+
+        result.innerHTML =
+          "<p>Protected copy created. Check your Downloads folder.</p>" +
+          "<p>Your original photo remains unchanged.</p>" +
+          "<p>Note: Watermarking does not guarantee protection against AI editing.</p>";
+
+        setTimeout(() => URL.revokeObjectURL(downloadURL), 60000);
+        protect.disabled = false;
+      }, "image/png");
+
+    } catch (error) {
+      URL.revokeObjectURL(imageURL);
+      result.textContent = "Error: " + error.message;
+      protect.disabled = false;
+    }
+  };
+
+  img.onerror = () => {
+    URL.revokeObjectURL(imageURL);
+    result.textContent = "Image could not be decoded. Try a normal JPG or PNG.";
+    protect.disabled = false;
+  };
+
+  img.src = imageURL;
+});
 </script>
 </body>
 </html>

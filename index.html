@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PhotoShield AI</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#090b10;color:#f5f7fb;font:16px system-ui;line-height:1.5}
+main{max-width:760px;margin:auto;padding:24px 16px 50px}.head{display:flex;gap:12px;align-items:center}.logo{background:#e93650;border-radius:14px;padding:12px;font-size:24px}h1{font-size:25px;margin:0}.tag{color:#ff9aa8;font-size:12px}p{color:#aeb8c8}.card{background:#151c29;border:1px solid #2b3547;border-radius:17px;padding:18px;margin-top:18px}
+button{border:0;border-radius:11px;background:#f13e58;color:white;font-weight:700;padding:13px 17px;margin:8px 6px 8px 0;font-size:15px}button:disabled{opacity:.5}input[type=file],input[type=text]{max-width:100%;width:100%;margin:9px 0;padding:12px;background:#0c111b;color:#fff;border:1px solid #45516a;border-radius:10px}
+.result{display:none;background:#0b111b;border:1px solid #354157;border-radius:11px;padding:13px;margin-top:12px;overflow-wrap:anywhere}.hash{font-size:12px;color:#ffb7c0;user-select:all}.ok{color:#79e2a2}.warn{color:#ffd078}.preview{display:block;max-width:100%;max-height:330px;margin:12px auto;border-radius:12px}.hint{font-size:13px}
+</style></head><body><main>
+<div class="head"><div class="logo">🛡️</div><div><h1>PhotoShield AI</h1><div class="tag">PHOTO AUTHENTICITY PROTOTYPE</div></div></div>
+<p>Choose a photo to create its SHA-256 fingerprint. This page processes the photo locally in your browser; it does not upload it.</p>
+<section class="card"><h2>1. Create original fingerprint</h2>
+<input id="originalFile" type="file" accept="image/*">
+<div id="originalName" class="hint">No photo selected</div><img id="preview" class="preview" hidden>
+<button id="makeHash" disabled>Create fingerprint</button>
+<div id="hashResult" class="result" aria-live="polite"><b class="ok">Fingerprint created</b><p class="hint">Copy and save this code. Use the same original file when verifying.</p><div id="hashText" class="hash"></div><button id="copyHash">Copy fingerprint</button></div>
+</section>
+<section class="card"><h2>2. Verify a photo</h2>
+<input id="verifyFile" type="file" accept="image/*">
+<input id="expected" type="text" placeholder="Paste saved original fingerprint">
+<button id="verify" >Verify file</button><div id="verifyResult" class="result" aria-live="polite"></div>
+</section>
+<section class="card"><h2>Important limitation</h2><p>This can confirm whether two files are byte-for-byte identical. It cannot stop someone editing a copy, and a mismatch does not prove AI editing.</p></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let original=null, currentHash="";
+function fallbackSha256(ascii){
+ const math=Math, words=[], K=[], isPrime=n=>{for(let j=2;j*j<=n;j++)if(n%j===0)return false;return true};
+ for(let n=2,c=0;c<64;n++)if(isPrime(n)){K[c++]=math.floor((math.sqrt(n)%1)*4294967296)>>>0}
+ let msg=unescape(encodeURIComponent(ascii)), bitLen=msg.length*8;
+ msg+="\\x80";while((msg.length%64)!==56)msg+="\\x00";
+ for(let i=7;i>=0;i--)msg+=String.fromCharCode(i<4?(bitLen>>> (i*8))&255:0);
+ let H=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+ const rotr=(x,n)=>(x>>>n)|(x<<(32-n));
+ for(let off=0;off<msg.length;off+=64){
+  let W=new Array(64);
+  for(let i=0;i<16;i++){let p=off+i*4;W[i]=((msg.charCodeAt(p)<<24)|(msg.charCodeAt(p+1)<<16)|(msg.charCodeAt(p+2)<<8)|msg.charCodeAt(p+3))>>>0}
+  for(let i=16;i<64;i++){let a=W[i-15],b=W[i-2],s0=rotr(a,7)^rotr(a,18)^(a>>>3),s1=rotr(b,17)^rotr(b,19)^(b>>>10);W[i]=(W[i-16]+s0+W[i-7]+s1)>>>0}
+  let [a,b,c,d,e,f,g,h]=H;
+  for(let i=0;i<64;i++){let S1=rotr(e,6)^rotr(e,11)^rotr(e,25),ch=(e&f)^(~e&g),t1=(h+S1+ch+K[i]+W[i])>>>0,S0=rotr(a,2)^rotr(a,13)^rotr(a,22),maj=(a&b)^(a&c)^(b&c),t2=(S0+maj)>>>0;h=g;g=f;f=e;e=(d+t1)>>>0;d=c;c=b;b=a;a=(t1+t2)>>>0}
+  H=H.map((v,i)=>(v+[a,b,c,d,e,f,g,h][i])>>>0)
+ }
+ return H.map(x=>x.toString(16).padStart(8,"0")).join("");
+}
+async function sha(file){
+ const bytes=await file.arrayBuffer();
+ if(window.crypto&&crypto.subtle){try{const d=await crypto.subtle.digest("SHA-256",bytes);return [...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,"0")).join("")}catch(e){}}
+ const arr=new Uint8Array(bytes);let binary="";for(let i=0;i<arr.length;i+=32768)binary+=String.fromCharCode(...arr.subarray(i,i+32768));return fallbackSha256(binary);
+}
+$("originalFile").addEventListener("change",()=>{original=$("originalFile").files[0]||null;$("originalName").textContent=original?original.name:"No photo selected";$("makeHash").disabled=!original;$("hashResult").style.display="none";if(original){$("preview").src=URL.createObjectURL(original);$("preview").hidden=false}else $("preview").hidden=true});
+$("makeHash").addEventListener("click",async()=>{if(!original)return;const b=$("makeHash");b.disabled=true;b.textContent="Creating…";try{currentHash=await sha(original);$("hashText").textContent=currentHash;$("hashResult").style.display="block";}catch(e){$("hashResult").style.display="block";$("hashResult").innerHTML='<span class="warn">Could not read this file. Try selecting the photo again.</span>';}finally{b.disabled=false;b.textContent="Create fingerprint";}});
+$("copyHash").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(currentHash);$("copyHash").textContent="Copied!";}catch(e){$("hashText").focus?.();$("copyHash").textContent="Select and copy the code above";}});
+$("verify").addEventListener("click",async()=>{const f=$("verifyFile").files[0],expected=$("expected").value.trim().toLowerCase(),r=$("verifyResult");r.style.display="block";if(!f||!expected){r.textContent="Select a photo and paste the saved fingerprint.";return;}r.textContent="Checking…";try{const actual=await sha(f);r.innerHTML=actual===expected?'<b class="ok">Exact match — same original file.</b>':'<b class="warn">No match — this file is different from the original.</b>';const d=document.createElement("p");d.className="hint";d.textContent="Current fingerprint: "+actual;r.appendChild(d)}catch(e){r.textContent="Could not verify this file. Try again.";}})
+</script></body></html>
